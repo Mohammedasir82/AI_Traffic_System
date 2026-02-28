@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>AI Traffic Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;900&family=Barlow+Condensed:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root{--bg:#1a1a1a;--road:#2a2a2a;--lane:#3a3a3a;--panel:#222;--border:#333;--low:#22c55e;--med:#f59e0b;--high:#ef4444;--white:#f0f0f0;--dim:#888}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--white);min-height:100vh;overflow-x:hidden}
+
+        /* Road stripes background */
+        body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(180deg,transparent 0,transparent 48px,rgba(255,220,0,.06) 48px,rgba(255,220,0,.06) 52px);pointer-events:none;z-index:0;animation:road 3s linear infinite}
+        @keyframes road{to{background-position:0 100px}}
+
+        /* Header — asphalt strip with yellow road markings */
+        header{position:relative;z-index:10;background:var(--road);padding:0 40px;height:72px;display:flex;align-items:center;justify-content:space-between;border-bottom:4px solid #f59e0b;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+        header::before{content:'';position:absolute;bottom:-12px;left:0;right:0;height:4px;background:repeating-linear-gradient(90deg,#f59e0b 0,#f59e0b 40px,transparent 40px,transparent 70px);z-index:1}
+
+        .hl{display:flex;align-items:center;gap:16px}
+
+        /* Traffic light widget */
+        .tlight{display:flex;flex-direction:column;gap:4px;background:#111;padding:6px 5px;border-radius:6px;border:2px solid #444}
+        .tl{width:14px;height:14px;border-radius:50%;background:#333}
+        .tl.r{background:#ef4444;box-shadow:0 0 8px #ef4444}
+        .tl.y{background:#f59e0b;box-shadow:0 0 8px #f59e0b;animation:ty 1.5s ease-in-out infinite}
+        .tl.g{background:#22c55e;box-shadow:0 0 8px #22c55e}
+        @keyframes ty{50%{opacity:.3}}
+
+        .ht b{font-size:22px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;color:#fff}
+        .ht span{font-size:11px;font-weight:400;color:#f59e0b;letter-spacing:.2em;font-family:'Barlow Condensed',sans-serif;text-transform:uppercase}
+
+        .hr{display:flex;align-items:center;gap:20px}
+        .live{display:flex;align-items:center;gap:8px;font-family:'Barlow Condensed',sans-serif;font-size:13px;letter-spacing:.15em;color:var(--low);background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.35);padding:6px 14px;border-radius:4px;text-transform:uppercase}
+        .dot{width:8px;height:8px;border-radius:50%;background:var(--low);box-shadow:0 0 6px var(--low);animation:blink 1s infinite}
+        @keyframes blink{50%{opacity:.2}}
+        #clock{font-size:20px;font-weight:700;font-family:'Barlow Condensed',sans-serif;color:#f59e0b;letter-spacing:.05em}
+
+        /* Stats — road sign style */
+        .stats{position:relative;z-index:10;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#111;padding:2px;border-bottom:3px solid #111}
+        .si{background:var(--panel);padding:18px 24px;display:flex;align-items:center;gap:14px;position:relative;overflow:hidden}
+        .si::after{content:'';position:absolute;left:0;top:0;bottom:0;width:4px}
+        .si:nth-child(1)::after{background:#f59e0b}
+        .si:nth-child(2)::after{background:var(--high)}
+        .si:nth-child(3)::after{background:var(--med)}
+        .si:nth-child(4)::after{background:var(--low)}
+        .si-icon{font-size:26px;opacity:.7}
+        .si-text{display:flex;flex-direction:column}
+        .sl{font-size:11px;text-transform:uppercase;letter-spacing:.15em;color:var(--dim);font-family:'Barlow Condensed',sans-serif}
+        .sv{font-size:30px;font-weight:900;line-height:1;font-family:'Barlow Condensed',sans-serif}
+        .sv.a{color:#f59e0b}.sv.d{color:var(--high)}.sv.w{color:var(--med)}.sv.s{color:var(--low)}
+
+        /* Main */
+        .main{position:relative;z-index:10;padding:28px 40px}
+        .sh{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+        .sh-icon{font-size:18px}
+        .sh span{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.25em;color:var(--dim);font-family:'Barlow Condensed',sans-serif}
+        .sh hr{flex:1;border:none;border-top:2px dashed #333}
+
+        /* Table — road surface feel */
+        .tw{border-radius:6px;overflow:hidden;border:2px solid #333;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+        table{width:100%;border-collapse:collapse}
+        thead tr{background:#111;border-bottom:3px solid #f59e0b}
+        th{padding:14px 20px;text-align:left;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#f59e0b;font-family:'Barlow Condensed',sans-serif}
+        th:first-child{color:var(--dim)}
+        tbody tr{background:var(--panel);border-bottom:1px dashed #333;transition:background .15s;animation:rin .25s ease forwards}
+        tbody tr:nth-child(even){background:#252525}
+        tbody tr:last-child{border-bottom:none}
+        tbody tr:hover{background:#2f2f2f}
+        @keyframes rin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+        td{padding:13px 20px;font-size:14px;vertical-align:middle}
+        .idc{font-family:'Barlow Condensed',monospace;font-size:13px;color:var(--dim);letter-spacing:.05em}
+        .nc{font-weight:700;color:#fff;font-size:15px}
+        .lc{font-family:'Barlow Condensed',sans-serif;font-size:14px;color:#f59e0b;letter-spacing:.1em;font-weight:700;background:rgba(245,158,11,.08);padding:3px 8px;border-radius:3px;border:1px solid rgba(245,158,11,.2);display:inline-block}
+        .rs{display:flex;align-items:center;gap:10px}
+        .sn{font-size:18px;font-weight:900;min-width:34px;font-family:'Barlow Condensed',sans-serif}
+        .sb{flex:1;max-width:80px;height:5px;background:#333;border-radius:3px;overflow:hidden}
+        .sf{height:100%;border-radius:3px;transition:width .5s ease}
+
+        /* Badges — road sign shapes */
+        .badge{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border-radius:3px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-family:'Barlow Condensed',sans-serif}
+        .badge.low{color:var(--low);background:rgba(34,197,94,.1);border:2px solid rgba(34,197,94,.3)}
+        .badge.medium{color:var(--med);background:rgba(245,158,11,.1);border:2px solid rgba(245,158,11,.3)}
+        .badge.high{color:var(--high);background:rgba(239,68,68,.1);border:2px solid rgba(239,68,68,.35);animation:hp 1.8s ease-in-out infinite}
+        @keyframes hp{50%{box-shadow:0 0 12px rgba(239,68,68,.3)}}
+        .bdot{width:6px;height:6px;border-radius:50%;background:currentColor}
+        td img{border-radius:4px;border:2px solid #444;display:block;transition:border-color .2s}
+        tbody tr:hover td img{border-color:#f59e0b}
+        .ni{font-size:11px;color:var(--dim);letter-spacing:.1em;font-family:'Barlow Condensed',sans-serif;text-transform:uppercase}
+        ::-webkit-scrollbar{width:6px}
+        ::-webkit-scrollbar-track{background:var(--bg)}
+        ::-webkit-scrollbar-thumb{background:#444;border-radius:3px}
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="hl">
+        <div class="tlight"><div class="tl r"></div><div class="tl y"></div><div class="tl g"></div></div>
+        <div class="ht"><b>🚦 TrafficAI Monitor</b><span>Violation Detection System</span></div>
+    </div>
+    <div class="hr">
+        <div class="live"><div class="dot"></div>Live Feed</div>
+        <div id="clock">--:--:--</div>
+    </div>
+</header>
+
+<div class="stats">
+    <div class="si"><span class="si-icon">🚗</span><div class="si-text"><span class="sl">Total Records</span><span class="sv a" id="stat-total">—</span></div></div>
+    <div class="si"><span class="si-icon">🚨</span><div class="si-text"><span class="sl">High Risk</span><span class="sv d" id="stat-high">—</span></div></div>
+    <div class="si"><span class="si-icon">⚠️</span><div class="si-text"><span class="sl">Medium Risk</span><span class="sv w" id="stat-medium">—</span></div></div>
+    <div class="si"><span class="si-icon">✅</span><div class="si-text"><span class="sl">Low Risk</span><span class="sv s" id="stat-low">—</span></div></div>
+</div>
+
+<div class="main">
+    <div class="sh"><span class="sh-icon">🛣️</span><span>Violation Records</span><hr></div>
+    <div class="tw">
+        <table>
+            <thead><tr><th>ID</th><th>Driver Name</th><th>License No.</th><th>Risk Score</th><th>Status</th><th>Plate Image</th></tr></thead>
+            <tbody id="driverTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    setInterval(()=>document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8),1000);
+    document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);
+
+    function getRiskStatus(score) {
+        if (score < 20) return "<span class='badge low'><span class='bdot'></span>Low</span>";
+        if (score < 50) return "<span class='badge medium'><span class='bdot'></span>Medium</span>";
+        return "<span class='badge high'><span class='bdot'></span>High</span>";
+    }
+
+    function color(s){return s<20?'var(--low)':s<50?'var(--med)':'var(--high)'}
+
+    async function loadData() {
+        try {
+            const response = await fetch("/violations");
+            const violations = await response.json();
+            const h=violations.filter(v=>v.driver.riskScore>=50).length;
+            const m=violations.filter(v=>v.driver.riskScore>=20&&v.driver.riskScore<50).length;
+            document.getElementById('stat-total').textContent=violations.length;
+            document.getElementById('stat-high').textContent=h;
+            document.getElementById('stat-medium').textContent=m;
+            document.getElementById('stat-low').textContent=violations.length-h-m;
+            const tableBody = document.getElementById("driverTable");
+            tableBody.innerHTML = "";
+            violations.forEach(v => {
+                const driver = v.driver;
+                let imageHtml = "<span class='ni'>No Image</span>";
+                if (v.imagePath && v.imagePath !== "null") imageHtml = `<img src="/plates/${v.imagePath}" width="120">`;
+                const s=driver.riskScore, c=color(s);
+                tableBody.innerHTML += `<tr>
+                    <td class="idc">#${String(driver.id).padStart(4,'0')}</td>
+                    <td class="nc">${driver.name}</td>
+                    <td><span class="lc">${driver.licenseNumber}</span></td>
+                    <td><div class="rs"><span class="sn" style="color:${c}">${s}</span><div class="sb"><div class="sf" style="width:${Math.min(s,100)}%;background:${c}"></div></div></div></td>
+                    <td>${getRiskStatus(s)}</td>
+                    <td>${imageHtml}</td></tr>`;
+            });
+        } catch (error) { console.error("Error loading data:", error); }
+    }
+
+    loadData();
+    setInterval(loadData, 3000);
+</script>
+</body>
+</html>
